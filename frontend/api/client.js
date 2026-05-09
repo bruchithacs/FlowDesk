@@ -1,22 +1,37 @@
-const BASE_URL = 'http://localhost:4000';
+// client.js
+// REPLACE '192.168.x.x' with your actual IP address from ipconfig
+const BASE_URL = "https://rico-uncoordinated-kirsten.ngrok-free.dev";
 
 async function request(path, options = {}) {
-  const response = await fetch(`${BASE_URL}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-    ...options,
-  });
+  // We add a timeout so the app doesn't hang forever if the server is down
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), 8000);
 
-  const contentType = response.headers.get('content-type') || '';
-  const data = contentType.includes('application/json') ? await response.json() : null;
+  try {
+    const response = await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+      signal: controller.signal,
+    });
+    
+    clearTimeout(id);
 
-  if (!response.ok) {
-    throw new Error(data?.message || `Request failed with status ${response.status}`);
+    const contentType = response.headers.get('content-type') || '';
+    const data = contentType.includes('application/json') ? await response.json() : null;
+
+    if (!response.ok) {
+      throw new Error(data?.message || `Request failed: ${response.status}`);
+    }
+
+    return data;
+  } catch (err) {
+    clearTimeout(id);
+    if (err.name === 'AbortError') throw new Error("Server timeout. Check your IP/Network.");
+    throw err;
   }
-
-  return data;
 }
 
 export { BASE_URL, request };

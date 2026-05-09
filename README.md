@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🚀 FlowDesk
 
 A modern productivity mobile app designed to help users manage tasks, stay focused, and track progress — all in one clean and minimal interface.
@@ -124,3 +125,7 @@ npx expo start
 FlowDesk is built as a step towards creating a real-world productivity tool — focusing on simplicity, functionality, and clean design.
 
 ---
+=======
+# FlowDesk
+Mobile Application
+>>>>>>> 0501214767b43f811976d06c08a3e7dddf4cef4a

@@ -226,27 +226,32 @@ export default function SettingsScreen({ profile, onSave, onNavigate }) {
     }
   }, [form, settings, onSave]);
 
-  const handleLogout = useCallback(() => {
-    Alert.alert(
-      'Log Out',
-      'Are you sure you want to log out of FlowDesk?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log Out',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await AsyncStorage.removeItem('token');
-              onNavigate?.('logout');
-            } catch (error) {
-              console.log(error);
-            }
-          },
+  // Locate handleLogout inside SettingsScreen.js
+const handleLogout = useCallback(() => {
+  Alert.alert(
+    'Log Out',
+    'Are you sure you want to log out of FlowDesk?',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log Out',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            // 1. Clear the storage
+            await AsyncStorage.removeItem('token');
+            
+            // 2. IMPORTANT: Instead of just 'logout', 
+            // tell the parent to reset the whole user state
+            onNavigate?.('perform-logout'); 
+          } catch (error) {
+            console.log(error);
+          }
         },
-      ]
-    );
-  }, [onNavigate]);
+      },
+    ]
+  );
+}, [onNavigate]);
 
   return (
     <SafeAreaView style={s.safe}>
