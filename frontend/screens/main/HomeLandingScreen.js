@@ -102,24 +102,38 @@ export default function HomeLandingScreen({ profile, onNavigate }) {
   };
 
   const refreshData = useCallback(async () => {
-    try {
-      const [taskData, stats] = await Promise.all([
-        tasksApi.getTasks(),
-        tasksApi.getFocusStats()
-      ]);
-      setTasks(taskData || []);
-      setFocusStats(stats || { totalSecondsToday: 0, sessionCount: 0 });
-    } catch (error) { console.warn(error); }
-  }, []);
+  try {
+    const [taskData, stats] = await Promise.all([
+      tasksApi.getTasks(),
+      tasksApi.getFocusStats() 
+    ]);
+    
+    setTasks(taskData || []);
+    
+    // Explicitly update state
+    if (stats) {
+      setFocusStats({
+        totalSecondsToday: Number(stats.totalSecondsToday) || 0,
+        sessionCount: Number(stats.sessionCount) || 0
+      });
+    }
+  } catch (error) { 
+    console.warn("Refresh Data Error:", error); 
+  }
+}, []);
 
-  useEffect(() => { refreshData(); }, [refreshData]);
+useEffect(() => { refreshData(); }, [refreshData]);
 
   const formatFocusTime = (totalSeconds) => {
-    const h = Math.floor(totalSeconds / 3600);
-    const m = Math.floor((totalSeconds % 3600) / 60);
-    return h > 0 ? `${h}h ${m}m` : `${m}m`;
-  };
+    const val = parseInt(totalSeconds) || 0;
+    const h = Math.floor(val / 3600);
+    const m = Math.floor((val % 3600) / 60);
+    const s = val % 60; // Get remaining seconds
 
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`; // This will now show "10s" instead of "0m"
+  };
   return (
     <SafeAreaView style={s.safe}>
       <StatusBar barStyle="dark-content" backgroundColor="#F9FAFB" />
@@ -142,7 +156,6 @@ export default function HomeLandingScreen({ profile, onNavigate }) {
 
         <View style={s.progressCard}>
           <ProgressRing pct={pct} size={88} stroke={7} />
-          {/* FIXED: Replaced <div> with <View> here */}
           <View style={s.progressInfo}>
             <Text style={s.progressEyebrow}>TODAY'S PROGRESS</Text>
             <Text style={s.progressHeading}>{doneCount} of {tasks.length} tasks</Text>
@@ -162,7 +175,7 @@ export default function HomeLandingScreen({ profile, onNavigate }) {
           <View>
             <Text style={s.focusEyebrow}>FOCUS TIME TODAY</Text>
             <Text style={s.focusTime}>{formatFocusTime(focusStats.totalSecondsToday)}</Text>
-            <Text style={s.focusSub}>{focusStats.sessionCount} sessions completed</Text>
+            <Text style={s.focusSub}>{focusStats.sessionCount || 0} sessions completed</Text>
           </View>
           <Pressable onPress={() => onNavigate('focus')} style={s.focusBtn}>
             <Ionicons name="timer-outline" size={15} color="#fff" />
@@ -173,7 +186,6 @@ export default function HomeLandingScreen({ profile, onNavigate }) {
     </SafeAreaView>
   );
 }
-
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#F9FAFB', paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0 },
@@ -188,13 +200,11 @@ const s = StyleSheet.create({
   greetingMain: { fontSize: 22, fontWeight: '800', color: '#111827', letterSpacing: -0.5, lineHeight: 28 },
   greetingSub: { fontSize: 13, color: '#6B7280', marginTop: 4 },
   progressCard: { marginHorizontal: 16, marginBottom: 20, backgroundColor: '#fff', borderRadius: 20, borderWidth: 1, borderColor: '#E5E7EB', padding: 20, flexDirection: 'row', alignItems: 'center', gap: 20, elevation: 3 },
-  ringCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   ringPct: { fontSize: 18, fontWeight: '800', color: '#111827', lineHeight: 22 },
   ringLabel: { fontSize: 9, color: '#9CA3AF', fontWeight: '500', marginTop: 1, letterSpacing: 0.3 },
   progressInfo: { flex: 1 },
   progressEyebrow: { fontSize: 9, fontWeight: '700', color: '#9CA3AF', letterSpacing: 1.2, marginBottom: 4 },
   progressHeading: { fontSize: 17, fontWeight: '800', color: '#111827', marginBottom: 2 },
-  progressSub: { fontSize: 12, color: '#6B7280' },
   progressBarRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   progressBarBg: { flex: 1, height: 5, backgroundColor: '#F3F4F6', borderRadius: 99, overflow: 'hidden' },
   progressBarFill: { height: '100%', backgroundColor: '#3B82F6', borderRadius: 99 },
@@ -218,20 +228,5 @@ const s = StyleSheet.create({
   focusTime: { fontSize: 24, fontWeight: '800', color: '#fff', letterSpacing: -0.5 },
   focusSub: { fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 3 },
   focusBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.3)', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 11 },
-  focusBtnPressed: { backgroundColor: 'rgba(255,255,255,0.28)' },
   focusBtnText: { fontSize: 12, fontWeight: '700', color: '#fff' },
-  analyticsCard: { marginHorizontal: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 20, padding: 18, elevation: 2 },
-  analyticsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  analyticsTitle: { fontSize: 13, fontWeight: '700', color: '#111827' },
-  analyticsBadge: { backgroundColor: '#F0FDF4', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3 },
-  analyticsBadgeText: { fontSize: 10, fontWeight: '700', color: '#16A34A' },
-  barsRow: { flexDirection: 'row', alignItems: 'flex-end', height: 68, gap: 6, marginBottom: 14 },
-  barCol: { flex: 1, alignItems: 'center', gap: 5, justifyContent: 'flex-end' },
-  barFill: { width: '100%', borderRadius: 5 },
-  barDay: { fontSize: 10, color: '#9CA3AF', fontWeight: '500' },
-  analyticsStats: { flexDirection: 'row', alignItems: 'center', paddingTop: 14, borderTopWidth: 1, borderTopColor: '#F3F4F6' },
-  analyticsStatItem: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 4 },
-  aStatDivider: { width: 1, height: 28, backgroundColor: '#F3F4F6' },
-  aStatVal: { fontSize: 15, fontWeight: '800', color: '#111827' },
-  aStatLbl: { fontSize: 10, color: '#9CA3AF', fontWeight: '500' },
 });

@@ -1,4 +1,3 @@
-// screens/main/AnalyticsScreen.js
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -9,19 +8,16 @@ import {
   SafeAreaView,
   StatusBar,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { getAnalytics } from '../../api/analytics';
-
-// ─── Mock Data ────────────────────────────────────────────────────────────────
 
 const RANGES = [
   { key: 'week',    label: 'This week'  },
   { key: 'month',   label: 'This month' },
   { key: 'quarter', label: 'Quarter'    },
 ];
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
 
 function SectionCard({ children, style }) {
   return <View style={[s.card, style]}>{children}</View>;
@@ -40,7 +36,6 @@ function CardHeader({ title, badge, badgeStyle, badgeTextStyle }) {
   );
 }
 
-// ── Bar Chart
 function BarChart({ data, maxVal, barColor, height = 80 }) {
   const max = maxVal || Math.max(...data.map(d => d.v), 1);
   return (
@@ -61,7 +56,6 @@ function BarChart({ data, maxVal, barColor, height = 80 }) {
   );
 }
 
-// ── Segment bar
 function SegmentBar({ label, pct, color }) {
   return (
     <View style={sg.row}>
@@ -74,23 +68,25 @@ function SegmentBar({ label, pct, color }) {
   );
 }
 
-// ─── Analytics Screen ─────────────────────────────────────────────────────────
-
 export default function AnalyticsScreen() {
   const [range, setRange] = useState('week');
   const [analyticsData, setAnalyticsData] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let mounted = true;
 
     const loadAnalytics = async () => {
+      setLoading(true);
       try {
         const data = await getAnalytics(range);
         if (!mounted) return;
         setAnalyticsData(data);
       } catch (error) {
-        console.log(error);
+        console.log("Analytics loading error:", error);
         if (mounted) setAnalyticsData(null);
+      } finally {
+        if (mounted) setLoading(false);
       }
     };
 
@@ -98,21 +94,37 @@ export default function AnalyticsScreen() {
     return () => { mounted = false; };
   }, [range]);
 
-  const d = analyticsData ?? {};
+  // Root fallback object
+  const d = analyticsData || {};
+
+  // Structural sub-object fallbacks to safeguard rendering properties
+  const summary = d.summary || { tasks: 0, focus: '0s', score: 0 };
+  const trend = d.trend || { focus: '', score: '' };
+  const bars = d.bars || [];
+  const completion = d.completion || { completed: 0, inProgress: 0, pending: 0 };
+  const focusStats = d.focusStats || { total: '0s', avg: '0s', sessions: 0 };
 
   const weeklyBarColor = useCallback((item) => {
     if (item.label === d?.bestDay) return '#3B82F6';
-    if (item.v >= 7)  return '#93C5FD';
-    if (item.v >= 4)  return '#BFDBFE';
+    if (item.v >= 5)  return '#93C5FD';
+    if (item.v >= 2)  return '#BFDBFE';
     return '#DBEAFE';
   }, [d?.bestDay]);
 
   const focusBarColor = useCallback((item) => {
     if (item.label === d?.bestDay) return '#16A34A';
-    if (item.v >= 80) return '#4ADE80';
-    if (item.v >= 50) return '#86EFAC';
+    if (item.v >= 300) return '#4ADE80';
+    if (item.v >= 600) return '#86EFAC';
     return '#BBF7D0';
   }, [d?.bestDay]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[s.safe, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#3B82F6" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={s.safe}>
@@ -123,7 +135,6 @@ export default function AnalyticsScreen() {
         contentContainerStyle={s.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── 1. Header ── */}
         <View style={s.header}>
           <View>
             <Text style={s.headerTitle}>Analytics</Text>
@@ -134,7 +145,6 @@ export default function AnalyticsScreen() {
           </Pressable>
         </View>
 
-        {/* ── Date Range Chips ── */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -154,111 +164,107 @@ export default function AnalyticsScreen() {
           ))}
         </ScrollView>
 
-        {/* ── 2. Summary Cards ── */}
         <View style={s.summaryRow}>
           <View style={s.sumCard}>
             <View style={[s.sumIcon, { backgroundColor: '#EFF6FF' }]}>
               <Ionicons name="checkmark-done-outline" size={15} color="#3B82F6" />
             </View>
-            <Text style={s.sumVal}>{d?.summary?.tasks ?? 0}</Text>
+            <Text style={s.sumVal}>{summary.tasks}</Text>
             <Text style={s.sumLbl}>Tasks done{'\n'}today</Text>
-            <Text style={[s.sumTrend, { color: '#16A34A' }]}>↑ {d?.trend?.tasks ?? ''}</Text>
+            <Text style={[s.sumTrend, { color: '#16A34A' }]}>Score: {summary.score}%</Text>
           </View>
 
           <View style={s.sumCard}>
             <View style={[s.sumIcon, { backgroundColor: '#F0FDF4' }]}>
               <Ionicons name="time-outline" size={15} color="#16A34A" />
             </View>
-            <Text style={s.sumVal}>{d?.summary?.focus ?? '0m'}</Text>
+            <Text style={s.sumVal}>{summary.focus}</Text>
             <Text style={s.sumLbl}>Focus{'\n'}today</Text>
-            <Text style={[s.sumTrend, { color: '#16A34A' }]}>{d?.trend?.focus ?? ''}</Text>
+            <Text style={[s.sumTrend, { color: '#16A34A' }]}>{trend.focus}</Text>
           </View>
 
           <View style={s.sumCard}>
             <View style={[s.sumIcon, { backgroundColor: '#FFFBEB' }]}>
               <Ionicons name="star-outline" size={15} color="#D97706" />
             </View>
-            <Text style={s.sumVal}>{d?.summary?.score ?? 0}%</Text>
+            <Text style={s.sumVal}>{summary.score}%</Text>
             <Text style={s.sumLbl}>Productivity{'\n'}score</Text>
-            <Text style={[s.sumTrend, { color: '#16A34A' }]}>{d?.trend?.score ?? ''}</Text>
+            <Text style={[s.sumTrend, { color: '#16A34A' }]}>{trend.score}</Text>
           </View>
         </View>
 
-        {/* ── 3. Weekly Progress Chart ── */}
         <SectionCard>
           <CardHeader
             title="Weekly Progress"
-            badge="+18% vs last week"
+            badge="Live update"
             badgeStyle={s.badgeGreen}
             badgeTextStyle={{ color: '#16A34A' }}
           />
           <BarChart
-            data={(d?.bars ?? []).map(b => ({ v: b.tasks, label: b.day }))}
+            data={bars.map(b => ({ v: b.tasks || 0, label: b.day || '' }))}
             barColor={weeklyBarColor}
             height={80}
           />
           <View style={s.chartFooter}>
             <View style={s.chartStat}>
-              <Text style={s.chartStatVal}>{d?.totalTasks ?? 0}</Text>
+              <Text style={s.chartStatVal}>{d.totalTasks || 0}</Text>
               <Text style={s.chartStatLbl}>Total tasks</Text>
             </View>
             <View style={s.chartStatDivider} />
             <View style={s.chartStat}>
-              <Text style={[s.chartStatVal, { color: '#3B82F6' }]}>{d?.bestDay ?? '-'}</Text>
+              <Text style={[s.chartStatVal, { color: '#3B82F6' }]}>{d.bestDay || '-'}</Text>
               <Text style={s.chartStatLbl}>Best day</Text>
             </View>
             <View style={s.chartStatDivider} />
             <View style={s.chartStat}>
-              <Text style={s.chartStatVal}>{d?.avgPerDay ?? 0}</Text>
+              <Text style={s.chartStatVal}>{d.avgPerDay || 0}</Text>
               <Text style={s.chartStatLbl}>Avg / day</Text>
             </View>
           </View>
         </SectionCard>
 
-        {/* ── 4. Focus Time ── */}
         <SectionCard>
           <CardHeader
             title="Focus Time"
-            badge={(d?.focusStats?.total ?? '0m') + ' this week'}
+            badge={focusStats.total + ' tracked'}
             badgeStyle={s.badgeBlue}
             badgeTextStyle={{ color: '#1D4ED8' }}
           />
           <View style={s.focusStatsRow}>
             <View style={s.focusStat}>
-              <Text style={s.focusStatVal}>{d?.focusStats?.total ?? '0m'}</Text>
+              <Text style={s.focusStatVal}>{focusStats.total}</Text>
               <Text style={s.focusStatLbl}>Total</Text>
             </View>
             <View style={s.focusStatDivider} />
             <View style={s.focusStat}>
-              <Text style={s.focusStatVal}>{d?.focusStats?.avg ?? '0m'}</Text>
+              <Text style={s.focusStatVal}>{focusStats.avg}</Text>
               <Text style={s.focusStatLbl}>Avg session</Text>
             </View>
             <View style={s.focusStatDivider} />
             <View style={s.focusStat}>
-              <Text style={s.focusStatVal}>{d?.focusStats?.sessions ?? 0}</Text>
+              <Text style={s.focusStatVal}>{focusStats.sessions}</Text>
               <Text style={s.focusStatLbl}>Sessions</Text>
             </View>
           </View>
 
           <Text style={s.sectionMicroLbl}>DAILY BREAKDOWN</Text>
           <BarChart
-            data={(d?.bars ?? []).map(b => ({ v: b.focus, label: b.day }))}
+            data={bars.map(b => ({ v: b.focus || 0, label: b.day || '' }))}
             barColor={focusBarColor}
             height={52}
           />
         </SectionCard>
 
-        {/* ── 5. Task Completion ── */}
         <SectionCard>
           <CardHeader
             title="Task Completion"
-            badge={`${d?.completion?.pending ?? 0} pending`}
+            badge={`${completion.pending}% remaining`}
             badgeStyle={s.badgeAmber}
             badgeTextStyle={{ color: '#D97706' }}
           />
-          <SegmentBar label="Completed"   pct={d?.completion?.completed ?? 0}   color="#3B82F6" />
-          <SegmentBar label="In Progress" pct={d?.completion?.inProgress ?? 0}  color="#F59E0B" />
-          <SegmentBar label="Pending"     pct={d?.completion?.pending ?? 0}     color="#D1D5DB" />
+          <SegmentBar label="Completed"   pct={completion.completed}  color="#3B82F6" />
+          <SegmentBar label="In Progress" pct={completion.inProgress} color="#F59E0B" />
+          <SegmentBar label="Pending"     pct={completion.pending}    color="#D1D5DB" />
 
           <View style={s.legendRow}>
             {[
@@ -274,21 +280,20 @@ export default function AnalyticsScreen() {
           </View>
         </SectionCard>
 
-        {/* ── 6. Streak ── */}
         <View style={s.streakCard}>
           <View style={s.streakFlame}>
             <Ionicons name="flame" size={26} color="#F97316" />
           </View>
           <View style={s.streakBody}>
-            <Text style={s.streakVal}>{d?.streakDays ?? 0}-day streak</Text>
-            <Text style={s.streakLbl}>Keep going — you're on fire!</Text>
+            <Text style={s.streakVal}>{d.streakDays || 0}-day streak</Text>
+            <Text style={s.streakLbl}>Keep going — consistency rules!</Text>
             <View style={s.streakDots}>
               {Array.from({ length: 7 }).map((_, i) => (
                 <View
                   key={i}
                   style={[
                     s.streakDot,
-                    { backgroundColor: i < (d?.streakDays ?? 0) ? '#3B82F6' : '#E5E7EB' },
+                    { backgroundColor: i < (d.streakDays || 0) ? '#3B82F6' : '#E5E7EB' },
                   ]}
                 />
               ))}
@@ -296,7 +301,6 @@ export default function AnalyticsScreen() {
           </View>
         </View>
 
-        {/* ── 7. Performance Insight ── */}
         <View style={s.insightCard}>
           <Ionicons
             name="information-circle-outline"
@@ -306,7 +310,7 @@ export default function AnalyticsScreen() {
           />
           <View style={{ flex: 1 }}>
             <Text style={s.insightEyebrow}>PERFORMANCE INSIGHT</Text>
-            <Text style={s.insightText}>{d?.insight ?? ''}</Text>
+            <Text style={s.insightText}>{d.insight || 'No insight data compiled for this scope.'}</Text>
           </View>
         </View>
 
@@ -316,77 +320,27 @@ export default function AnalyticsScreen() {
   );
 }
 
-// ─── Bar Chart Styles ─────────────────────────────────────────────────────────
-
 const bc = StyleSheet.create({
-  wrap: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 5,
-  },
-  col: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 5,
-  },
-  barWrap: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  bar: {
-    width: '100%',
-    borderRadius: 5,
-  },
-  label: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    fontWeight: '500',
-  },
+  wrap: { flexDirection: 'row', alignItems: 'flex-end', gap: 5 },
+  col: { flex: 1, alignItems: 'center', gap: 5 },
+  barWrap: { width: '100%', alignItems: 'center', justifyContent: 'flex-end' },
+  bar: { width: '100%', borderRadius: 5 },
+  label: { fontSize: 10, color: '#9CA3AF', fontWeight: '500' },
 });
-
-// ─── Segment Bar Styles ───────────────────────────────────────────────────────
 
 const sg = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 10,
-  },
-  label: {
-    fontSize: 12,
-    color: '#6B7280',
-    fontWeight: '600',
-    width: 80,
-  },
-  track: {
-    flex: 1,
-    height: 8,
-    backgroundColor: '#F3F4F6',
-    borderRadius: 99,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 99,
-  },
-  pct: {
-    fontSize: 11,
-    fontWeight: '700',
-    width: 32,
-    textAlign: 'right',
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  label: { fontSize: 12, color: '#6B7280', fontWeight: '600', width: 80 },
+  track: { flex: 1, height: 8, backgroundColor: '#F3F4F6', borderRadius: 99, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 99 },
+  pct: { fontSize: 11, fontWeight: '700', width: 32, textAlign: 'right' },
 });
-
-// ─── Main Styles ──────────────────────────────────────────────────────────────
 
 const s = StyleSheet.create({
   safe:          { flex: 1, backgroundColor: '#F9FAFB', paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0 },
   scroll:        { flex: 1 },
   scrollContent: { paddingBottom: 8 },
 
-  // Header
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -405,7 +359,6 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
 
-  // Range chips
   rangeScroll: { marginBottom: 14 },
   rangeRow:    { paddingHorizontal: 16, gap: 8 },
   rangeChip: {
@@ -418,13 +371,7 @@ const s = StyleSheet.create({
   rangeChipText:       { fontSize: 11, fontWeight: '700', color: '#6B7280' },
   rangeChipTextActive: { color: '#fff' },
 
-  // Summary cards
-  summaryRow: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 16,
-    marginBottom: 14,
-  },
+  summaryRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginBottom: 14 },
   sumCard: {
     flex: 1,
     backgroundColor: '#fff',
@@ -437,17 +384,11 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 1,
   },
-  sumIcon: {
-    width: 30, height: 30,
-    borderRadius: 9,
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: 8,
-  },
+  sumIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   sumVal:   { fontSize: 18, fontWeight: '800', color: '#111827', letterSpacing: -0.5, lineHeight: 22 },
   sumLbl:   { fontSize: 10, color: '#9CA3AF', fontWeight: '600', marginTop: 3, lineHeight: 14 },
   sumTrend: { fontSize: 9, fontWeight: '700', marginTop: 5 },
 
-  // Shared card
   card: {
     marginHorizontal: 16,
     marginBottom: 14,
@@ -461,68 +402,34 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   cardTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
 
-  // Badges
   badge:       { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 7 },
   badgeText:   { fontSize: 10, fontWeight: '700' },
   badgeGreen:  { backgroundColor: '#F0FDF4' },
   badgeBlue:   { backgroundColor: '#EFF6FF' },
   badgeAmber:  { backgroundColor: '#FFFBEB' },
 
-  // Chart footer
-  chartFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 12,
-    marginTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
-  },
+  chartFooter: { flexDirection: 'row', alignItems: 'center', paddingTop: 12, marginTop: 6, borderTopWidth: 1, borderTopColor: '#F3F4F6' },
   chartStat: { flex: 1, alignItems: 'center' },
   chartStatVal: { fontSize: 15, fontWeight: '800', color: '#111827' },
   chartStatLbl: { fontSize: 10, color: '#9CA3AF', marginTop: 2 },
   chartStatDivider: { width: 1, height: 28, backgroundColor: '#F3F4F6' },
 
-  // Focus stats
-  focusStatsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F9FAFB',
-    borderRadius: 12,
-    marginBottom: 14,
-    overflow: 'hidden',
-  },
+  focusStatsRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F9FAFB', borderRadius: 12, marginBottom: 14, overflow: 'hidden' },
   focusStat: { flex: 1, alignItems: 'center', padding: 12 },
   focusStatVal: { fontSize: 15, fontWeight: '800', color: '#111827', letterSpacing: -0.3 },
   focusStatLbl: { fontSize: 10, color: '#9CA3AF', marginTop: 3 },
   focusStatDivider: { width: 1, height: 28, backgroundColor: '#E5E7EB' },
 
-  sectionMicroLbl: {
-    fontSize: 10, fontWeight: '700', color: '#9CA3AF',
-    letterSpacing: 0.8, marginBottom: 10,
-  },
+  sectionMicroLbl: { fontSize: 10, fontWeight: '700', color: '#9CA3AF', letterSpacing: 0.8, marginBottom: 10 },
 
-  // Legend
-  legendRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
-  },
+  legendRow: { flexDirection: 'row', gap: 12, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#F3F4F6' },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendDot:  { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: 11, color: '#6B7280' },
 
-  // Streak
   streakCard: {
     marginHorizontal: 16,
     marginBottom: 14,
@@ -539,36 +446,14 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 2,
   },
-  streakFlame: {
-    width: 52, height: 52,
-    backgroundColor: '#FFF7ED',
-    borderRadius: 16,
-    alignItems: 'center', justifyContent: 'center',
-    flexShrink: 0,
-  },
+  streakFlame: { width: 52, height: 52, backgroundColor: '#FFF7ED', borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   streakBody: { flex: 1 },
   streakVal:  { fontSize: 18, fontWeight: '800', color: '#111827', letterSpacing: -0.4 },
   streakLbl:  { fontSize: 12, color: '#9CA3AF', marginTop: 2 },
   streakDots: { flexDirection: 'row', gap: 5, marginTop: 10 },
   streakDot:  { flex: 1, height: 6, borderRadius: 99 },
 
-  // Insight
-  insightCard: {
-    marginHorizontal: 16,
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1, borderColor: '#DBEAFE',
-    borderRadius: 16,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  insightEyebrow: {
-    fontSize: 10, fontWeight: '700', color: '#1D4ED8',
-    letterSpacing: 0.8, marginBottom: 5,
-  },
-  insightText: {
-    fontSize: 12, color: '#1D4ED8',
-    fontWeight: '500', lineHeight: 18,
-  },
+  insightCard: { marginHorizontal: 16, backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#DBEAFE', borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  insightEyebrow: { fontSize: 10, fontWeight: '700', color: '#1D4ED8', letterSpacing: 0.8, marginBottom: 5 },
+  insightText: { fontSize: 12, color: '#1D4ED8', fontWeight: '500', lineHeight: 18 },
 });

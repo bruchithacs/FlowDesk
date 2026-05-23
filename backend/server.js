@@ -10,10 +10,10 @@ app.use(cors());
 app.use(express.json());
 
 // Routes
-app.use('/auth', require('./routes/auth'));
+app.use('/api/auth', require('./routes/auth')); // FIXED: Added /api prefix to eliminate the 404
 app.use('/api/tasks', require('./routes/tasks')); 
-// Ensure this path matches your frontend axios calls
 app.use('/api/focus', require('./routes/focus'));
+app.use('/api/analytics', require('./routes/analytics'));
 
 // Basic Route for testing
 app.get('/', (req, res) => res.send('Flowdesk API is running...'));

@@ -1,6 +1,7 @@
 // client.js
-// REPLACE '192.168.x.x' with your actual IP address from ipconfig
-const BASE_URL = "https://rico-uncoordinated-kirsten.ngrok-free.dev";
+import { AppState } from 'react-native';
+
+const BASE_URL = 'https://b809b7c50a673b1a-115-99-175-92.serveousercontent.com';
 
 async function request(path, options = {}) {
   // We add a timeout so the app doesn't hang forever if the server is down
@@ -12,6 +13,8 @@ async function request(path, options = {}) {
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        // 🚀 BYPASS LOCALTUNNEL ANTI-PHISHING SPAGE
+        'Bypass-Tunnel-Reminder': 'true',
         ...(options.headers || {}),
       },
       signal: controller.signal,

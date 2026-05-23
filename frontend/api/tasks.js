@@ -1,11 +1,17 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const BASE_URL = 'https://rico-uncoordinated-kirsten.ngrok-free.dev/api';
+// Ensure this URL matches your current live Serveo URL
+const BASE_URL = 'https://b809b7c50a673b1a-115-99-175-92.serveousercontent.com';
 
 const getAuthHeader = async () => {
   const token = await AsyncStorage.getItem('token');
-  return { headers: { 'x-auth-token': token } };
+  return { 
+    headers: { 
+      'x-auth-token': token,
+      'Bypass-Tunnel-Reminder': 'true'
+    } 
+  };
 };
 
 const mapTask = (task) => ({
@@ -14,17 +20,18 @@ const mapTask = (task) => ({
 });
 
 export const tasksApi = {
+  // GET -> https://.../api/tasks
   getTasks: async () => {
     const header = await getAuthHeader();
-    const res = await axios.get(`${BASE_URL}/tasks`, header);
+    const res = await axios.get(`${BASE_URL}/api/tasks`, header);
     return Array.isArray(res.data) ? res.data.map(mapTask) : [];
   },
 
-  // FIX: Added missing function to prevent "is not a function" error
+  // GET -> https://.../api/tasks/archive (Fixed typo from 'archived')
   getArchivedTasks: async () => {
     const header = await getAuthHeader();
     try {
-      const res = await axios.get(`${BASE_URL}/tasks/archived`, header);
+      const res = await axios.get(`${BASE_URL}/api/tasks/archive`, header);
       return Array.isArray(res.data) ? res.data.map(mapTask) : [];
     } catch (error) {
       console.warn("Archived route error:", error.message);
@@ -32,11 +39,12 @@ export const tasksApi = {
     }
   },
 
+  // POST -> https://.../api/focus
   logFocusSession: async (taskTitle, durationSeconds) => {
     const header = await getAuthHeader();
     const payload = { taskTitle: taskTitle || "General Focus", durationSeconds };
     try {
-      const res = await axios.post(`${BASE_URL}/focus`, payload, header);
+      const res = await axios.post(`${BASE_URL}/api/focus`, payload, header);
       return res.data;
     } catch (error) {
       console.error("POST /api/focus failed:", error.response?.status);
@@ -44,31 +52,35 @@ export const tasksApi = {
     }
   },
 
+  // GET -> https://.../api/focus/stats
   getFocusStats: async () => {
     const header = await getAuthHeader();
     try {
-      const res = await axios.get(`${BASE_URL}/focus/stats`, header);
+      const res = await axios.get(`${BASE_URL}/api/focus/stats`, header);
       return res.data; 
     } catch (error) {
       return { totalSecondsToday: 0, sessionCount: 0 };
     }
   },
 
+  // PATCH -> https://.../api/tasks/:id
   updateTask: async (id, updates) => {
     const header = await getAuthHeader();
-    const res = await axios.patch(`${BASE_URL}/tasks/${id}`, updates, header);
+    const res = await axios.patch(`${BASE_URL}/api/tasks/${id}`, updates, header);
     return mapTask(res.data);
   },
 
+  // POST -> https://.../api/tasks
   create: async (taskData) => {
     const header = await getAuthHeader();
-    const res = await axios.post(`${BASE_URL}/tasks`, taskData, header);
+    const res = await axios.post(`${BASE_URL}/api/tasks`, taskData, header);
     return mapTask(res.data);
   },
 
+  // DELETE -> https://.../api/tasks/:id
   deleteTask: async (id) => {
     const header = await getAuthHeader();
-    const res = await axios.delete(`${BASE_URL}/tasks/${id}`, header);
+    const res = await axios.delete(`${BASE_URL}/api/tasks/${id}`, header);
     return res.data;
   }
 };

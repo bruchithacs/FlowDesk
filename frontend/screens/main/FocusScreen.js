@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, SafeAreaView, StatusBar, 
+  View, Text, StyleSheet, Pressable, SafeAreaView, StatusBar,
   ScrollView, Vibration, ActivityIndicator, Alert, Modal, TouchableOpacity
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 
 // ✅ Pointing to your existing api folder
-import { tasksApi } from '../../api/tasks'; 
+import { tasksApi } from '../../api/tasks';
 
 const MODES = [
   { key: 'focus', label: 'Focus',       duration: 25 * 60, color: '#3B82F6', bgColor: '#EFF6FF', tip: 'Work for 25 minutes.' },
@@ -26,9 +26,16 @@ function fmtTimer(secs) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+// ✅ FIXED: Displays seconds ('s') if time is under 1 minute so your 10s tests update instantly!
 function fmtDuration(secs) {
   const h = Math.floor(secs / 3600);
   const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+
+  if (h === 0 && m === 0) {
+    return `${s}s`; 
+  }
+
   if (h > 0) return `${h}h ${m > 0 ? m + 'm' : ''}`.trim();
   return `${m}m`;
 }
@@ -62,24 +69,24 @@ function TimerRing({ remaining, total, color, state }) {
 }
 
 export default function FocusScreen() {
-  const TEST_TIME = 10; 
+  const TEST_TIME = 10;
   const [modeIdx, setModeIdx] = useState(0);
   const [remaining, setRemaining] = useState(TEST_TIME);
   const [timerState, setTimerState] = useState('idle');
   const [currentTask, setCurrentTask] = useState('');
-  const [taskList, setTaskList] = useState([]); // Store tasks from API
+  const [taskList, setTaskList] = useState([]); 
   const [sessionsToday, setSessionsToday] = useState(0);
   const [totalFocusSecs, setTotalFocusSecs] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [modalVisible, setModalVisible] = useState(false); // Task selection modal
-  
+  const [modalVisible, setModalVisible] = useState(false); 
+
   const intervalRef = useRef(null);
   const mode = MODES[modeIdx];
 
   const loadData = async () => {
     try {
       const [stats, tasks] = await Promise.all([
-        tasksApi.getFocusStats(), 
+        tasksApi.getFocusStats(),
         tasksApi.getTasks()
       ]);
       setSessionsToday(stats.sessionCount || 0);
@@ -102,15 +109,14 @@ export default function FocusScreen() {
 
     try {
       if (mode.key === 'focus') {
-        // Ensure we send a string title
         const title = typeof currentTask === 'object' ? currentTask.title : currentTask;
-        
+       
         await tasksApi.logFocusSession(title || "Quick Focus", TEST_TIME);
-        
+       
         const updatedStats = await tasksApi.getFocusStats();
         setSessionsToday(updatedStats.sessionCount);
         setTotalFocusSecs(updatedStats.totalSecondsToday);
-        
+       
         Alert.alert("Success", "Focus session saved!");
       }
     } catch (e) {
@@ -174,7 +180,6 @@ export default function FocusScreen() {
           </Pressable>
         </View>
 
-        {/* Updated Task Card to be Pressable for Selection */}
         <Pressable style={s.taskCard} onPress={() => setModalVisible(true)}>
           <View style={[s.taskIcon, { backgroundColor: mode.bgColor }]}>
             <Ionicons name="checkmark-circle-outline" size={20} color={mode.color} />
@@ -210,9 +215,9 @@ export default function FocusScreen() {
             </View>
             <ScrollView style={s.modalList}>
               {taskList.map((task, idx) => (
-                <TouchableOpacity 
-                  key={idx} 
-                  style={s.taskItem} 
+                <TouchableOpacity
+                  key={idx}
+                  style={s.taskItem}
                   onPress={() => {
                     setCurrentTask(task.title);
                     setModalVisible(false);
@@ -222,8 +227,8 @@ export default function FocusScreen() {
                   {currentTask === task.title && <Ionicons name="checkmark" size={20} color="#3B82F6" />}
                 </TouchableOpacity>
               ))}
-              <TouchableOpacity 
-                style={s.taskItem} 
+              <TouchableOpacity
+                style={s.taskItem}
                 onPress={() => { setCurrentTask("General Focus"); setModalVisible(false); }}
               >
                 <Text style={s.taskItemText}>General Focus</Text>
@@ -237,42 +242,42 @@ export default function FocusScreen() {
 }
 
 const ring = StyleSheet.create({
-    wrap: { width: RING_SIZE, height: RING_SIZE, alignSelf: 'center', position: 'relative' },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 },
-    time: { fontSize: 52, fontWeight: '800', color: '#111827', letterSpacing: -2 },
-    stateLbl: { fontSize: 11, fontWeight: '700', letterSpacing: 1.8 },
+  wrap: { width: RING_SIZE, height: RING_SIZE, alignSelf: 'center', position: 'relative' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  time: { fontSize: 52, fontWeight: '800', color: '#111827', letterSpacing: -2 },
+  stateLbl: { fontSize: 11, fontWeight: '700', letterSpacing: 1.8 },
 });
 
 const s = StyleSheet.create({
-    safe: { flex: 1, backgroundColor: '#F9FAFB' },
-    scrollContent: { padding: 20 },
-    header: { alignItems: 'center', marginBottom: 20 },
-    headerTitle: { fontSize: 22, fontWeight: '800', color: '#111827' },
-    headerSub: { fontSize: 13, color: '#9CA3AF' },
-    modesRow: { flexDirection: 'row', gap: 8, marginBottom: 20 },
-    modeChip: { flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: '#E5E7EB', alignItems: 'center', backgroundColor: '#fff' },
-    modeChipText: { fontSize: 11, fontWeight: '700', color: '#6B7280' },
-    modeChipTextActive: { color: '#fff' },
-    timerSection: { marginVertical: 30 },
-    controls: { flexDirection: 'row', gap: 12, marginBottom: 30 },
-    mainBtn: { flex: 1, flexDirection: 'row', height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 10 },
-    mainBtnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
-    resetBtn: { width: 56, height: 56, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E5E7EB', alignItems: 'center', justifyContent: 'center' },
-    taskCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20, borderWidth: 1, borderColor: '#E5E7EB' },
-    taskIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-    taskBody: { flex: 1 },
-    taskEyebrow: { fontSize: 10, fontWeight: '700', color: '#9CA3AF', marginBottom: 2 },
-    taskTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
-    statsRow: { flexDirection: 'row', gap: 12 },
-    statCard: { flex: 1, backgroundColor: '#fff', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E5E7EB' },
-    statVal: { fontSize: 20, fontWeight: '800', color: '#111827' },
-    statLbl: { fontSize: 12, color: '#9CA3AF' },
-    
-    // Modal Styles
-    modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-    modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '70%' },
-    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-    modalTitle: { fontSize: 18, fontWeight: '700', color: '#111827' },
-    taskItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-    taskItemText: { fontSize: 16, color: '#374151' }
+  safe: { flex: 1, backgroundColor: '#F9FAFB' },
+  scrollContent: { padding: 20 },
+  header: { alignItems: 'center', marginBottom: 20 },
+  headerTitle: { fontSize: 22, fontWeight: '800', color: '#111827' },
+  headerSub: { fontSize: 13, color: '#9CA3AF' },
+  modesRow: { flexDirection: 'row', gap: 8, marginBottom: 20 },
+  modeChip: { flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: '#E5E7EB', alignItems: 'center', backgroundColor: '#fff' },
+  modeChipText: { fontSize: 11, fontWeight: '700', color: '#6B7280' },
+  modeChipTextActive: { color: '#fff' },
+  timerSection: { marginVertical: 30 },
+  controls: { flexDirection: 'row', gap: 12, marginBottom: 30 },
+  mainBtn: { flex: 1, flexDirection: 'row', height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  mainBtnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  resetBtn: { width: 56, height: 56, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E5E7EB', alignItems: 'center', justifyContent: 'center' },
+  taskCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20, borderWidth: 1, borderColor: '#E5E7EB' },
+  taskIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  taskBody: { flex: 1 },
+  taskEyebrow: { fontSize: 10, fontWeight: '700', color: '#9CA3AF', marginBottom: 2 },
+  taskTitle: { fontSize: 14, fontWeight: '700', color: '#111827' },
+  statsRow: { flexDirection: 'row', gap: 12 },
+  statCard: { flex: 1, backgroundColor: '#fff', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E5E7EB' },
+  statVal: { fontSize: 20, fontWeight: '800', color: '#111827' },
+  statLbl: { fontSize: 12, color: '#9CA3AF' },
+ 
+  // Modal Styles
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '70%' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  taskItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
+  taskItemText: { fontSize: 16, color: '#374151' }
 });

@@ -30,6 +30,8 @@ router.post('/', auth, async (req, res) => {
 });
 
 // This handles GET to /api/focus/stats
+// routes/focus.js
+
 router.get('/stats', auth, async (req, res) => {
   try {
     const today = new Date();
@@ -40,13 +42,15 @@ router.get('/stats', auth, async (req, res) => {
       date: { $gte: today }
     });
 
-    const totalSecondsToday = sessions.reduce((acc, sess) => acc + (sess.duration || 0), 0);
+    // Calculation logic remains, but console.log has been removed
+    const totalSecondsToday = sessions.reduce((acc, sess) => acc + (Number(sess.duration) || 0), 0);
     
     res.json({
       totalSecondsToday,
       sessionCount: sessions.length
     });
   } catch (err) {
+    console.error("Stats Error:", err);
     res.status(500).send('Server Error');
   }
 });
